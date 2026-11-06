@@ -1,0 +1,24 @@
+{
+  "telegram_channels": [
+    "alljobsfresher",
+    "freshersnowofficial",
+    "freshershunt",
+    "fresheroffcampus",
+    "offcampusjobs"
+  ],
+  "greenhouse": [
+    "stripe", "gitlab", "doordash", "reddit", "discord", "robinhood", 
+    "coinbase", "instacart", "dropbox", "cloudflare", "databricks", 
+    "twitch", "pinterest", "squarespace", "brex", "gusto", "plaid", "affirm"
+  ],
+  "lever": [
+    "netflix", "palantir", "spotify", "kraken", "teachable", "attentive", 
+    "hackerrank", "mistral", "whoop", "gopuff", "tide", "sumup"
+  ],
+  "ashby": [
+    "openai", "notion", "linear", "ramp", "vanta"
+  ],
+  "workable": [
+    "figma", "blueground", "nuvei"
+  ]
+}

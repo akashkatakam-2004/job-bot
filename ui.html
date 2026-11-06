@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Bot Dashboard</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --telegram: #3b82f6; /* Blue */
+            --web: #10b981;      /* Green */
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 2rem;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 1rem;
+        }
+        h1 { margin: 0; font-size: 1.8rem; }
+        
+        /* NEW: Source Breakdown Stats */
+        .stats-bar {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+        .stat-badge {
+            background: #1e293b;
+            border: 1px solid #334155;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .stat-count { font-weight: bold; font-size: 1.1rem; }
+        .stat-telegram { color: var(--telegram); }
+        .stat-web { color: var(--web); }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 1.5rem;
+        }
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        .card:hover { border-color: var(--accent); }
+        
+        /* NEW: Source Badge on Card */
+        .source-badge {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .source-badge.telegram { background: rgba(59, 130, 246, 0.2); color: var(--telegram); border: 1px solid var(--telegram); }
+        .source-badge.web { background: rgba(16, 185, 129, 0.2); color: var(--web); border: 1px solid var(--web); }
+
+        .role { font-size: 1.2rem; font-weight: 700; margin: 0 0 0.5rem 0; padding-right: 80px; }
+        .company { font-size: 1rem; color: var(--accent); margin-bottom: 1rem; font-weight: 600; }
+        .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+        .tag {
+            background: #0f172a;
+            color: var(--text-muted);
+            padding: 0.3rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            border: 1px solid #334155;
+        }
+        .apply-btn {
+            display: block;
+            text-align: center;
+            background: var(--accent);
+            color: white;
+            text-decoration: none;
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-weight: 600;
+            margin-top: auto;
+        }
+        .apply-btn:hover { background: var(--accent-hover); }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🕵️‍♂️ Job Bot Dashboard</h1>
+        <div style="font-size: 1.2rem; font-weight: bold;">Total: <span id="total-count" style="color: var(--accent);">0</span></div>
+    </div>
+
+    <!-- Source Breakdown Stats -->
+    <div class="stats-bar" id="stats-container">
+        <!-- Populated by JS -->
+    </div>
+
+    <div class="grid" id="job-container"></div>
+
+    <script>
+        async function loadJobs() {
+            try {
+                const response = await fetch('jobs_output.json');
+                const jobs = await response.json();
+                
+                const container = document.getElementById('job-container');
+                const statsContainer = document.getElementById('stats-container');
+                
+                if (!jobs || jobs.length === 0) {
+                    container.innerHTML = "<p>No jobs found. Run the Python script!</p>";
+                    return;
+                }
+
+                document.getElementById('total-count').textContent = jobs.length;
+
+                // Calculate Stats
+                let stats = { telegram: 0, web: 0, sources: {} };
+                jobs.forEach(job => {
+                    const src = job.source || 'unknown';
+                    stats.sources[src] = (stats.sources[src] || 0) + 1;
+                    if (src.includes('telegram')) stats.telegram++;
+                    else stats.web++;
+                });
+
+                // Render Top Stats Bar
+                statsContainer.innerHTML = `
+                    <div class="stat-badge stat-telegram">
+                        📱 Telegram Jobs: <span class="stat-count">${stats.telegram}</span>
+                    </div>
+                    <div class="stat-badge stat-web">
+                        🌐 Web Jobs: <span class="stat-count">${stats.web}</span>
+                    </div>
+                `;
+                
+                // Add specific web sources to stats
+                for (const [src, count] of Object.entries(stats.sources)) {
+                    if (!src.includes('telegram')) {
+                        statsContainer.innerHTML += `
+                            <div class="stat-badge" style="font-size: 0.8rem; color: #94a3b8;">
+                                ${src}: ${count}
+                            </div>
+                        `;
+                    }
+                }
+
+                // Render Cards
+                jobs.forEach(job => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+
+                    const isTelegram = job.source.includes('telegram');
+                    const badgeClass = isTelegram ? 'telegram' : 'web';
+                    const sourceName = isTelegram ? 'Telegram' : job.source.replace('jobspy:', '');
+
+                    card.innerHTML = `
+                        <div class="source-badge ${badgeClass}">${sourceName}</div>
+                        <h2 class="role">${job.role || 'Unknown Role'}</h2>
+                        <div class="company">${job.company || 'Unknown Company'}</div>
+                        <div class="tags">
+                            <span class="tag">📅 ${job.posted_date || 'Recent'}</span>
+                            <span class="tag">📍 ${job.location || 'Not specified'}</span>
+                            <span class="tag">💼 ${job.experience || 'Not specified'}</span>
+                            <span class="tag">💰 ${job.salary || 'Not specified'}</span>
+                        </div>
+                        <a href="${job.apply_link || '#'}" target="_blank" class="apply-btn">Apply Now</a>
+                    `;
+                    container.appendChild(card);
+                });
+            } catch (error) {
+                console.error('Error loading jobs:', error);
+                document.getElementById('job-container').innerHTML = "<p>Error loading jobs_output.json</p>";
+            }
+        }
+
+        loadJobs();
+    </script>
+</body>
+</html>
