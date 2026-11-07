@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-Job Bot - ULTIMATE EDITION (Deep-Link Extraction)
-Bypasses ad-walls and blog pages to find the REAL company link.
+Job Bot - FINAL VERSION (Auto-Post + Deep-Link Bypass)
 """
 
 import argparse
@@ -25,27 +24,11 @@ TIMEOUT = 15
 CUTOFF_DAYS = 7
 
 # 🛑 FILTER KEYWORDS
-FRESHER_KEYWORDS = [
-    "fresher", "graduate", "trainee", "intern", "junior", "entry level", 
-    "entry-level", "associate", "sde 1", "sde-1", "sde i", "engineer i", 
-    "apprentice", "campus", "0-1", "0-2", "recent grad", "early career"
-]
-SENIOR_KEYWORDS = [
-    "senior", "sr.", "sr ", "lead", "principal", "staff", "manager", 
-    "director", "head of", "vp ", "architect", "sde 2", "sde-2", "sde 3", "sde-3"
-]
-INDIA_LOCATIONS = [
-    "india", "bangalore", "bengaluru", "hyderabad", "pune", "chennai", 
-    "mumbai", "delhi", "noida", "gurgaon", "gurugram", "kolkata", 
-    "ahmedabad", "kochi", "coimbatore", "jaipur", "indore", "remote"
-]
-FOREIGN_LOCATIONS = [
-    "united states", "usa", "u.s.", "canada", "united kingdom", "uk", 
-    "london", "europe", "germany", "france", "australia", "singapore", 
-    "japan", "brazil", "mexico", "dublin", "berlin", "new york", "san francisco"
-]
+FRESHER_KEYWORDS = ["fresher", "graduate", "trainee", "intern", "junior", "entry level", "entry-level", "associate", "sde 1", "sde-1", "sde i", "engineer i", "apprentice", "campus", "0-1", "0-2", "recent grad", "early career"]
+SENIOR_KEYWORDS = ["senior", "sr.", "sr ", "lead", "principal", "staff", "manager", "director", "head of", "vp ", "architect", "sde 2", "sde-2", "sde 3", "sde-3"]
+INDIA_LOCATIONS = ["india", "bangalore", "bengaluru", "hyderabad", "pune", "chennai", "mumbai", "delhi", "noida", "gurgaon", "gurugram", "kolkata", "ahmedabad", "kochi", "coimbatore", "jaipur", "indore", "remote"]
+FOREIGN_LOCATIONS = ["united states", "usa", "u.s.", "canada", "united kingdom", "uk", "london", "europe", "germany", "france", "australia", "singapore", "japan", "brazil", "mexico", "dublin", "berlin", "new york", "san francisco"]
 
-# 🛑 DOMAINS FOR DEEP-LINK EXTRACTION
 BLOG_DOMAINS = ["freshershunt", "fresheroffcampus", "freshersnow", "alljobsfresher"]
 SOCIAL_DOMAINS = ["facebook", "twitter", "instagram", "whatsapp", "telegram", "t.me", "youtube", "linkedin", "google", "doubleclick"]
 ATS_DOMAINS = ["workday", "myworkdayjobs", "greenhouse", "lever", "smartrecruiters", "taleo", "successfactors", "icims", "bamboohr", "zoho"]
@@ -53,57 +36,28 @@ ATS_DOMAINS = ["workday", "myworkdayjobs", "greenhouse", "lever", "smartrecruite
 def is_valid_job(role, location):
     role_lower = role.lower()
     loc_lower = location.lower()
-
     if any(k in role_lower for k in SENIOR_KEYWORDS): return False
     if not any(k in role_lower for k in FRESHER_KEYWORDS): return False
-
     is_foreign = any(k in loc_lower for k in FOREIGN_LOCATIONS)
     is_remote = "remote" in loc_lower or "anywhere" in loc_lower
     if is_foreign and not is_remote: return False
     if not loc_lower and "remote" in role_lower: return True
-
     return any(k in loc_lower for k in INDIA_LOCATIONS)
 
-# 🛑 DEEP-LINK EXTRACTOR (Bypasses Ad-Walls)
 def extract_real_apply_link(url):
-    # If it's not a known ad-blog, just return it
-    if not any(blog in url.lower() for blog in BLOG_DOMAINS):
-        return url
-
+    if not any(blog in url.lower() for blog in BLOG_DOMAINS): return url
     try:
-        # Fetch the blog page
         r = requests.get(url, headers=UA, timeout=TIMEOUT)
-        if r.status_code != 200:
-            return url
-        
-        html_text = r.text
-        
-        # Find all href links in the page
-        all_links = re.findall(r'href=["\'](https?://[^"\']+)["\']', html_text)
-        
-        # 1. Look for direct ATS links first (Workday, Greenhouse, etc.)
+        if r.status_code != 200: return url
+        all_links = re.findall(r'href=["\'](https?://[^"\']+)["\']', r.text)
         for link in all_links:
-            if any(ats in link.lower() for ats in ATS_DOMAINS):
-                print(f"    🔗 Bypassed Ad-Wall! Found real link: {link[:50]}...")
-                return link
-                
-        # 2. Look for links with 'apply' or 'career' in the URL
+            if any(ats in link.lower() for ats in ATS_DOMAINS): return link
         for link in all_links:
             if any(social in link.lower() for social in SOCIAL_DOMAINS): continue
             if any(blog in link.lower() for blog in BLOG_DOMAINS): continue
-            if "apply" in link.lower() or "career" in link.lower():
-                print(f"    🔗 Bypassed Ad-Wall! Found apply link: {link[:50]}...")
-                return link
-                
-        # 3. Fallback: Return the first external link that isn't social/blog
-        for link in all_links:
-            if any(social in link.lower() for social in SOCIAL_DOMAINS): continue
-            if any(blog in link.lower() for blog in BLOG_DOMAINS): continue
-            return link
-                
+            if "apply" in link.lower() or "career" in link.lower(): return link
         return url
-    except Exception:
-        return url
+    except Exception: return url
 
 # ---------- 1. TELEGRAM SCRAPER ----------
 def parse_tg_page(page_html: str, channel: str):
@@ -122,42 +76,24 @@ def parse_tg_page(page_html: str, channel: str):
                 if post_date < cutoff_date: continue
                 post_date_str = post_date.strftime("%Y-%m-%d")
             except: pass
-        
         t = re.search(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', block, re.S)
         if not t: continue
-        
         raw = t.group(1)
         text = re.sub(r"<[^>]+>", "", raw)
-        
         links = [html.unescape(u) for u in re.findall(r'href="(https?://[^"]+)"', raw) if "t.me/" not in u]
         apply_link = links[0] if links else f"https://t.me/{channel}/{msg_id}"
-        
         lines = [line.strip() for line in text.split('\n') if line.strip()]
         role = lines[0][:80] if lines else "Job Opening"
-        
         company = "Not specified"
         comp_match = re.search(r'(?i)(?:company|organization|hiring)\s*[:\-]\s*(.+)', text)
         if comp_match: company = comp_match.group(1).split('\n')[0][:50]
-        
         location = "India" 
         loc_match = re.search(r'(?i)(?:location|city)\s*[:\-]\s*(.+)', text)
         if loc_match: location = loc_match.group(1).split('\n')[0][:50]
 
         if is_valid_job(role, location):
-            # 🛑 EXTRACT THE REAL LINK (Bypasses the ad-wall)
             real_link = extract_real_apply_link(apply_link)
-            
-            posts.append({
-                "source": f"telegram:{channel}",
-                "id": str(msg_id),
-                "posted_date": post_date_str,
-                "role": role,
-                "company": company,
-                "location": location,
-                "salary": "Not specified",
-                "experience": "See post",
-                "apply_link": real_link
-            })
+            posts.append({"source": f"telegram:{channel}", "id": str(msg_id), "posted_date": post_date_str, "role": role, "company": company, "location": location, "salary": "Not specified", "experience": "See post", "apply_link": real_link})
     return posts
 
 def fetch_telegram(channel: str, pages: int):
@@ -188,17 +124,7 @@ def fetch_greenhouse(board_slug):
             role = j.get("title", "Unknown Role")
             loc = (j.get("location") or {}).get("name", "Not specified")
             if is_valid_job(role, loc):
-                formatted.append({
-                    "source": f"ats:{board_slug}",
-                    "id": str(j.get("id")),
-                    "posted_date": j.get("updated_at", "")[:10],
-                    "role": role,
-                    "company": board_slug.capitalize(),
-                    "location": loc,
-                    "salary": "Not specified",
-                    "experience": "See post",
-                    "apply_link": j.get("absolute_url")
-                })
+                formatted.append({"source": f"ats:{board_slug}", "id": str(j.get("id")), "posted_date": j.get("updated_at", "")[:10], "role": role, "company": board_slug.capitalize(), "location": loc, "salary": "Not specified", "experience": "See post", "apply_link": j.get("absolute_url")})
         print(f"  [Greenhouse] {board_slug}: {len(formatted)} fresher jobs")
         return formatted
     except Exception: return []
@@ -214,27 +140,51 @@ def fetch_lever(company_slug):
             role = j.get("text", "Unknown Role")
             loc = (j.get("categories") or {}).get("location", "Not specified")
             if is_valid_job(role, loc):
-                formatted.append({
-                    "source": f"ats:{company_slug}",
-                    "id": j.get("id"),
-                    "posted_date": datetime.fromtimestamp(j.get("createdAt", 0)/1000).strftime("%Y-%m-%d") if j.get("createdAt") else "Recent",
-                    "role": role,
-                    "company": company_slug.capitalize(),
-                    "location": loc,
-                    "salary": "Not specified",
-                    "experience": "See post",
-                    "apply_link": j.get("hostedUrl")
-                })
+                formatted.append({"source": f"ats:{company_slug}", "id": j.get("id"), "posted_date": datetime.fromtimestamp(j.get("createdAt", 0)/1000).strftime("%Y-%m-%d") if j.get("createdAt") else "Recent", "role": role, "company": company_slug.capitalize(), "location": loc, "salary": "Not specified", "experience": "See post", "apply_link": j.get("hostedUrl")})
         print(f"  [Lever] {company_slug}: {len(formatted)} fresher jobs")
         return formatted
     except Exception: return []
 
+# ---------- 3. POST TO TELEGRAM CHANNEL ----------
+def post_to_channel(jobs):
+    token = os.getenv("TELEGRAM_BOT_TOKEN")
+    chat_id = os.getenv("TELEGRAM_CHANNEL_ID")
+    
+    if not token or not chat_id:
+        print("⚠️ TELEGRAM_BOT_TOKEN or TELEGRAM_CHANNEL_ID missing in .env. Skipping posting.")
+        return
+
+    # Only post the top 10 jobs to avoid spamming the channel
+    to_post = jobs[:10]
+    print(f"\n📤 Posting top {len(to_post)} jobs to Telegram channel {chat_id}...")
+
+    for job in to_post:
+        msg = f"<b>🚀 {job.get('role')}</b>\n"
+        msg += f"🏢 <b>Company:</b> {job.get('company')}\n"
+        msg += f"📍 <b>Location:</b> {job.get('location')}\n"
+        msg += f"📅 <b>Posted:</b> {job.get('posted_date')}\n\n"
+        msg += f"🔗 <a href='{job.get('apply_link')}'>Apply Here</a>"
+        
+        url = f"https://api.telegram.org/bot{token}/sendMessage"
+        payload = {"chat_id": chat_id, "text": msg, "parse_mode": "HTML", "disable_web_page_preview": False}
+        
+        try:
+            r = requests.post(url, json=payload, timeout=10)
+            if r.status_code == 429:
+                time.sleep(5)
+                requests.post(url, json=payload, timeout=10)
+            elif r.status_code == 200:
+                print(f"  ✅ Posted: {job.get('role')} @ {job.get('company')}")
+            else:
+                print(f"  ❌ Failed to post: {r.text}")
+            
+            # Telegram limits bots to 20 messages per minute. Sleep to be safe.
+            time.sleep(4)
+        except Exception as e:
+            print(f"  ❌ Error posting to Telegram: {e}")
+
 # ---------- MAIN ----------
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--limit", type=int, default=100)
-    args = ap.parse_args()
-
     cfg = json.loads(CONFIG_FILE.read_text())
     all_posts = []
 
@@ -242,9 +192,7 @@ def main():
 
     with ThreadPoolExecutor(max_workers=20) as executor:
         futures = []
-        
-        for ch in cfg.get("telegram_channels", []):
-            futures.append(executor.submit(fetch_telegram, ch, 5))
+        for ch in cfg.get("telegram_channels", []): futures.append(executor.submit(fetch_telegram, ch, 5))
         for slug in cfg.get("greenhouse", []): futures.append(executor.submit(fetch_greenhouse, slug))
         for slug in cfg.get("lever", []): futures.append(executor.submit(fetch_lever, slug))
 
@@ -254,12 +202,16 @@ def main():
     print(f"\n✅ Scraping finished. Total valid fresher jobs found: {len(all_posts)}")
 
     random.shuffle(all_posts)
-    results = all_posts[:args.limit]
+    results = all_posts[:100] # Save top 100 to JSON
 
     with open(OUT_FILE, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, ensure_ascii=False)
 
     print(f"📁 Saved {len(results)} filtered jobs to '{OUT_FILE.name}'")
+    
+    # 🛑 AUTOMATIC POSTING
+    post_to_channel(results)
+    
     print("="*50)
 
 if __name__ == "__main__":
