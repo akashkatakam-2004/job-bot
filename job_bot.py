@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Job Bot - FINAL VERSION (Posting ALL jobs)
+Job Bot - ULTIMATE FIX (Aggressive Ad-Bypass)
 """
 
 import argparse
@@ -44,18 +44,39 @@ def is_valid_job(role, location):
     if not loc_lower and "remote" in role_lower: return True
     return any(k in loc_lower for k in INDIA_LOCATIONS)
 
+# 🛑 SMART DEEP-LINK EXTRACTOR (Hunts through HTML and JavaScript)
 def extract_real_apply_link(url):
     if not any(blog in url.lower() for blog in BLOG_DOMAINS): return url
     try:
-        r = requests.get(url, headers=UA, timeout=TIMEOUT)
+        # Use a strict browser User-Agent so the site thinks it's a real person
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        }
+        r = requests.get(url, headers=headers, timeout=TIMEOUT)
         if r.status_code != 200: return url
-        all_links = re.findall(r'href=["\'](https?://[^"\']+)["\']', r.text)
-        for link in all_links:
+        
+        page_html = r.text
+        
+        # Find ALL URLs in the entire HTML (even inside scripts)
+        all_urls = re.findall(r'(https?://[^\s"\'<>]+)', page_html)
+        
+        for link in all_urls:
+            link = html.unescape(link) # Fix &amp; in URLs
+            
+            # Skip ads, social media, and the blog itself
+            if any(bad in link.lower() for bad in BLOG_DOMAINS + SOCIAL_DOMAINS): continue
+            if "fresheroffcampus" in link.lower(): continue
+            
+            # 1. Look for known career portals (Workday, Greenhouse, etc.)
             if any(ats in link.lower() for ats in ATS_DOMAINS): return link
-        for link in all_links:
-            if any(social in link.lower() for social in SOCIAL_DOMAINS): continue
-            if any(blog in link.lower() for blog in BLOG_DOMAINS): continue
-            if "apply" in link.lower() or "career" in link.lower(): return link
+            
+            # 2. Look for company names directly (e.g., Deloitte)
+            if "deloitte" in link.lower(): return link
+            
+            # 3. Look for generic apply/career links
+            if any(k in link.lower() for k in ["apply", "career", "job", "recruit"]): return link
+            
         return url
     except Exception: return url
 
@@ -154,7 +175,6 @@ def post_to_channel(jobs):
         print("⚠️ TELEGRAM_BOT_TOKEN or TELEGRAM_CHANNEL_ID missing. Skipping posting.")
         return
 
-    # 🛑 REMOVED THE 10-JOB LIMIT. POSTING ALL JOBS.
     to_post = jobs
     print(f"\n📤 Posting ALL {len(to_post)} jobs to Telegram channel {chat_id}...")
 
@@ -171,7 +191,6 @@ def post_to_channel(jobs):
         try:
             r = requests.post(url, json=payload, timeout=10)
             
-            # Smart Rate Limit Handling
             if r.status_code == 429:
                 wait_time = r.json().get("parameters", {}).get("retry_after", 30)
                 print(f"  ⚠️ Telegram Rate Limit hit. Waiting {wait_time} seconds...")
@@ -183,8 +202,7 @@ def post_to_channel(jobs):
             else:
                 print(f"  ❌ Failed to post: {r.text}")
             
-            # Telegram limits bots to 20 messages per minute. Wait 3.5s per post = ~17 posts/min
-            time.sleep(3.5)
+            time.sleep(3.5) # Stay under Telegram limits
             
         except Exception as e:
             print(f"  ❌ Error posting to Telegram: {e}")
@@ -208,14 +226,13 @@ def main():
     print(f"\n✅ Scraping finished. Total valid fresher jobs found: {len(all_posts)}")
 
     random.shuffle(all_posts)
-    results = all_posts[:150] # Saving up to 150 to JSON
+    results = all_posts[:150]
 
     with open(OUT_FILE, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, ensure_ascii=False)
 
     print(f"📁 Saved {len(results)} filtered jobs to '{OUT_FILE.name}'")
     
-    # 🛑 AUTOMATIC POSTING
     post_to_channel(results)
     
     print("="*50)
