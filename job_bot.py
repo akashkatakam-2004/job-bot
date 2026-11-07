@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Job Bot - FINAL VERSION (Auto-Post + Deep-Link Bypass)
+Job Bot - FINAL VERSION (Posting ALL jobs)
 """
 
 import argparse
@@ -151,12 +151,12 @@ def post_to_channel(jobs):
     chat_id = os.getenv("TELEGRAM_CHANNEL_ID")
     
     if not token or not chat_id:
-        print("⚠️ TELEGRAM_BOT_TOKEN or TELEGRAM_CHANNEL_ID missing in .env. Skipping posting.")
+        print("⚠️ TELEGRAM_BOT_TOKEN or TELEGRAM_CHANNEL_ID missing. Skipping posting.")
         return
 
-    # Only post the top 10 jobs to avoid spamming the channel
-    to_post = jobs[:10]
-    print(f"\n📤 Posting top {len(to_post)} jobs to Telegram channel {chat_id}...")
+    # 🛑 REMOVED THE 10-JOB LIMIT. POSTING ALL JOBS.
+    to_post = jobs
+    print(f"\n📤 Posting ALL {len(to_post)} jobs to Telegram channel {chat_id}...")
 
     for job in to_post:
         msg = f"<b>🚀 {job.get('role')}</b>\n"
@@ -170,16 +170,22 @@ def post_to_channel(jobs):
         
         try:
             r = requests.post(url, json=payload, timeout=10)
+            
+            # Smart Rate Limit Handling
             if r.status_code == 429:
-                time.sleep(5)
-                requests.post(url, json=payload, timeout=10)
-            elif r.status_code == 200:
+                wait_time = r.json().get("parameters", {}).get("retry_after", 30)
+                print(f"  ⚠️ Telegram Rate Limit hit. Waiting {wait_time} seconds...")
+                time.sleep(wait_time + 1)
+                r = requests.post(url, json=payload, timeout=10)
+
+            if r.status_code == 200:
                 print(f"  ✅ Posted: {job.get('role')} @ {job.get('company')}")
             else:
                 print(f"  ❌ Failed to post: {r.text}")
             
-            # Telegram limits bots to 20 messages per minute. Sleep to be safe.
-            time.sleep(4)
+            # Telegram limits bots to 20 messages per minute. Wait 3.5s per post = ~17 posts/min
+            time.sleep(3.5)
+            
         except Exception as e:
             print(f"  ❌ Error posting to Telegram: {e}")
 
@@ -202,7 +208,7 @@ def main():
     print(f"\n✅ Scraping finished. Total valid fresher jobs found: {len(all_posts)}")
 
     random.shuffle(all_posts)
-    results = all_posts[:100] # Save top 100 to JSON
+    results = all_posts[:150] # Saving up to 150 to JSON
 
     with open(OUT_FILE, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, ensure_ascii=False)
