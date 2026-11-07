@@ -1,0 +1,28 @@
+name: Daily Job Bot
+
+on:
+  schedule:
+    # Runs at 10:00 AM IST (04:30 UTC) every day
+    - cron: '30 4 * * *' 
+  workflow_dispatch: # This creates your Custom Button!
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Job Bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+        run: python job_bot.py
