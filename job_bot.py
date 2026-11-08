@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Job Bot - ULTIMATE FIX (Aggressive Ad-Bypass)
+Job Bot - ULTIMATE FIX (Drops Ad-Wall Jobs Completely)
 """
 
 import argparse
@@ -44,41 +44,36 @@ def is_valid_job(role, location):
     if not loc_lower and "remote" in role_lower: return True
     return any(k in loc_lower for k in INDIA_LOCATIONS)
 
-# 🛑 SMART DEEP-LINK EXTRACTOR (Hunts through HTML and JavaScript)
+# 🛑 SMART DEEP-LINK EXTRACTOR (Returns None if it fails to find the real link)
 def extract_real_apply_link(url):
     if not any(blog in url.lower() for blog in BLOG_DOMAINS): return url
     try:
-        # Use a strict browser User-Agent so the site thinks it's a real person
         headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
         }
         r = requests.get(url, headers=headers, timeout=TIMEOUT)
-        if r.status_code != 200: return url
+        if r.status_code != 200: return None # Drop if page fails
         
         page_html = r.text
-        
-        # Find ALL URLs in the entire HTML (even inside scripts)
         all_urls = re.findall(r'(https?://[^\s"\'<>]+)', page_html)
         
         for link in all_urls:
-            link = html.unescape(link) # Fix &amp; in URLs
-            
-            # Skip ads, social media, and the blog itself
+            link = html.unescape(link)
             if any(bad in link.lower() for bad in BLOG_DOMAINS + SOCIAL_DOMAINS): continue
             if "fresheroffcampus" in link.lower(): continue
             
-            # 1. Look for known career portals (Workday, Greenhouse, etc.)
+            # 1. Look for known career portals
             if any(ats in link.lower() for ats in ATS_DOMAINS): return link
             
-            # 2. Look for company names directly (e.g., Deloitte)
-            if "deloitte" in link.lower(): return link
+            # 2. Look for company names directly
+            if "zepto" in link.lower() or "deloitte" in link.lower(): return link
             
             # 3. Look for generic apply/career links
             if any(k in link.lower() for k in ["apply", "career", "job", "recruit"]): return link
             
-        return url
-    except Exception: return url
+        return None # 🛑 THE FIX: If no real link is found, return None to DROP the job
+    except Exception: return None
 
 # ---------- 1. TELEGRAM SCRAPER ----------
 def parse_tg_page(page_html: str, channel: str):
@@ -114,7 +109,8 @@ def parse_tg_page(page_html: str, channel: str):
 
         if is_valid_job(role, location):
             real_link = extract_real_apply_link(apply_link)
-            posts.append({"source": f"telegram:{channel}", "id": str(msg_id), "posted_date": post_date_str, "role": role, "company": company, "location": location, "salary": "Not specified", "experience": "See post", "apply_link": real_link})
+            if real_link: # 🛑 ONLY KEEP THE JOB IF THE REAL LINK WAS FOUND
+                posts.append({"source": f"telegram:{channel}", "id": str(msg_id), "posted_date": post_date_str, "role": role, "company": company, "location": location, "salary": "Not specified", "experience": "See post", "apply_link": real_link})
     return posts
 
 def fetch_telegram(channel: str, pages: int):
@@ -130,7 +126,7 @@ def fetch_telegram(channel: str, pages: int):
             before = min(int(x["id"]) for x in posts)
             time.sleep(1)
         except Exception: break
-    print(f"  [Telegram] @{channel}: {len(out)} fresher jobs (Links cleaned)")
+    print(f"  [Telegram] @{channel}: {len(out)} valid jobs (Ad-walls dropped)")
     return out
 
 # ---------- 2. COMPANY CAREER PAGES ----------
@@ -212,7 +208,7 @@ def main():
     cfg = json.loads(CONFIG_FILE.read_text())
     all_posts = []
 
-    print("--- STARTING ULTIMATE SCRAPE (Ad-Bypass Active) ---")
+    print("--- STARTING SCRAPE (Dropping Ad-Wall Jobs) ---")
 
     with ThreadPoolExecutor(max_workers=20) as executor:
         futures = []
@@ -223,7 +219,7 @@ def main():
         for future in as_completed(futures):
             all_posts.extend(future.result())
 
-    print(f"\n✅ Scraping finished. Total valid fresher jobs found: {len(all_posts)}")
+    print(f"\n✅ Scraping finished. Total valid jobs with real links: {len(all_posts)}")
 
     random.shuffle(all_posts)
     results = all_posts[:150]
