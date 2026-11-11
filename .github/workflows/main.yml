@@ -2,9 +2,9 @@ name: Daily Job Bot
 
 on:
   schedule:
-    # Runs at 10:00 AM IST (04:30 UTC) every day
-    - cron: '30 4 * * *' 
-  workflow_dispatch: # This creates your Custom Button!
+    # Runs at 10:07 AM IST (04:37 UTC) every day
+    - cron: '37 4 * * *' 
+  workflow_dispatch: # This creates your manual run button
 
 jobs:
   run-bot:
